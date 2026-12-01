@@ -824,7 +824,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         (value).AddTo([|(1)|]);
                         value.Negate();
                         value.OnlyReceiver(1);
-                        Extensions.AddTo([|value|], [|1|]);
+                        Extensions.OnlyReceiver(value, 1);
+                        Extensions.AddTo(value, [|1|]);
                         Extensions.AddTo(self, [|1|]);
                     }
                 }
@@ -849,7 +850,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         (value).AddTo(other: (1));
                         value.Negate();
                         value.OnlyReceiver(1);
-                        Extensions.AddTo(self: value, other: 1);
+                        Extensions.OnlyReceiver(value, 1);
+                        Extensions.AddTo(value, other: 1);
                         Extensions.AddTo(self, other: 1);
                     }
                 }
@@ -878,7 +880,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         value.AddTo([|1|]);
                         (value).AddTo(other: 1);
                         int.Create([|1|]);
-                        Extensions.AddTo([|value|], [|1|]);
+                        Extensions.AddTo(value, [|1|]);
                     }
                 }
                 """,
@@ -901,7 +903,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         value.AddTo(other: 1);
                         (value).AddTo(other: 1);
                         int.Create(count: 1);
-                        Extensions.AddTo(self: value, other: 1);
+                        Extensions.AddTo(value, other: 1);
                     }
                 }
                 """,
@@ -2051,7 +2053,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         Dim a = value.AddTo([|1|])
                         Dim b = value.AddTo(other:=1)
                         Dim c = value.SecondOnly(1, [|2|])
-                        Dim d = Extensions.AddTo([|value|], [|1|])
+                        Dim d = Extensions.AddTo(value, [|1|])
                     End Sub
                 End Module
                 """);

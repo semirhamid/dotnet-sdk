@@ -97,19 +97,37 @@ namespace Microsoft.NetCore.Analyzers.Usage
                 return;
             }
 
+            bool? isWithinExpressionTree = null;
+
             foreach (var argument in arguments)
             {
                 // Other kinds are omitted optional arguments and expanded params arrays.
                 if (argument is { ArgumentKind: ArgumentKind.Explicit, Parameter: { } parameter }
                     && affectedParameters[parameter.Ordinal]
+                    && !IsExtensionReceiver(member, parameter)
                     && GetPositionalArgument(argument) is { } syntax
-                    && !IsSelfDocumenting(syntax, parameter)
-                    && !IsWithinExpressionTree(context.Operation, expressionType))
+                    && !IsSelfDocumenting(syntax, parameter))
                 {
+                    // The expression-tree check gives the same answer for every argument of the call, so
+                    // evaluate it once and only when an argument would otherwise be reported.
+                    isWithinExpressionTree ??= IsWithinExpressionTree(context.Operation, expressionType);
+                    if (isWithinExpressionTree.Value)
+                    {
+                        return;
+                    }
+
                     context.ReportDiagnostic(syntax.CreateDiagnostic(Rule, parameter.Name));
                 }
             }
         }
+
+        // An extension method's receiver is exempt from the rule, but only in the unreduced form
+        // `E.M(x, ...)`, where it is the first positional argument. The reduced form `x.M(...)` passes no
+        // receiver argument, and its parameters are renumbered so that ordinal 0 is the first real
+        // parameter (this is how VB surfaces the call), which must still be checked.
+        private static bool IsExtensionReceiver(ISymbol member, IParameterSymbol parameter)
+            => parameter.Ordinal == 0
+                && member is IMethodSymbol { IsExtensionMethod: true, MethodKind: not MethodKind.ReducedExtension };
 
         private bool IsSelfDocumenting(SyntaxNode argument, IParameterSymbol parameter)
             => string.Equals(GetInferredName(argument), parameter.Name, StringComparison.OrdinalIgnoreCase);
@@ -126,7 +144,9 @@ namespace Microsoft.NetCore.Analyzers.Usage
 
         private static bool IsWithinExpressionTree(IOperation operation, INamedTypeSymbol? expressionType)
         {
-            // Before C# 14 an expression tree cannot contain named arguments, including in lambdas nested inside it.
+            // Named arguments in an expression tree are an error before C# 14, so a fix there would not
+            // compile. The rule skips expression trees on every language version, including a named
+            // argument inside a lambda nested in the tree.
             if (expressionType is null)
             {
                 return false;
